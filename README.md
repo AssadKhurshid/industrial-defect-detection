@@ -9,6 +9,8 @@ The first defect image of each category's test split (sorted order, not hand-pic
 ## Results
 Image-level, MVTec AD test split, per category. Each model is fit on that category's `train/good` images only. Baseline: one Kaggle CPU run, about 50 min for all 15 categories. Deep model: PatchCore-lite (pretrained Wide ResNet-50 features, 224 px, 10% coreset), one Kaggle run on a Tesla T4, about 50 min for all 15 categories (mostly building the memory bank).
 
+Public Kaggle runs: [baseline](https://www.kaggle.com/code/assadkhurshid/idd-opencv-baseline), [PatchCore](https://www.kaggle.com/code/assadkhurshid/idd-patchcore), [ONNX export](https://www.kaggle.com/code/assadkhurshid/idd-export-onnx), [heatmaps](https://www.kaggle.com/code/assadkhurshid/idd-heatmaps).
+
 | Category | Test images (good / defect) | Baseline AUROC | Baseline F1-max | F1 if every image is called defect | Deep model AUROC | Deep model F1-max |
 | --- | --- | --- | --- | --- | --- | --- |
 | bottle | 20 / 63 | 0.977 | 0.976 | 0.863 | 1.000 | 1.000 |
