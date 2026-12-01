@@ -1,0 +1,16 @@
+# API + MQTT broker on one machine: docker compose up
+# Every /inspect result is published to topic idd/inspection; watch it with
+#   docker compose exec broker mosquitto_sub -t idd/inspection
+services:
+  broker:
+    image: eclipse-mosquitto:2.0.20
+    command: mosquitto -c /mosquitto-no-auth.conf  # anonymous on port 1883: local demo only
+    ports: ["1883:1883"]
+  api:
+    build: .
+    ports: ["8000:8000"]
+    volumes: ["./out/onnx:/models:ro"]  # model.onnx + model.onnx.data from notebooks/kaggle_export
+    environment:
+      IDD_MQTT_HOST: broker
+      IDD_THRESHOLD: ${IDD_THRESHOLD:-}
+    depends_on: [broker]

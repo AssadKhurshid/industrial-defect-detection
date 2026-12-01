@@ -10,9 +10,9 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "opencv-python-headless"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "torch", "torchvision", "onnx", "onnxscript", "onnxruntime", "fastapi", "python-multipart", "httpx"]
+dev = ["pytest", "ruff", "torch", "torchvision", "onnx", "onnxscript", "onnxruntime", "fastapi", "python-multipart", "httpx", "paho-mqtt"]
 deep = ["torch", "torchvision", "onnx", "onnxscript", "onnxruntime"]
-api = ["fastapi", "python-multipart", "uvicorn", "onnxruntime"]
+api = ["fastapi", "python-multipart", "uvicorn", "onnxruntime", "paho-mqtt"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

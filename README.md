@@ -79,6 +79,15 @@ Measured with the bottle model on the laptop (API run locally, not in Docker): M
 
 `IDD_THRESHOLD` is the score above which an image counts as a defect. It has to be set per product from good parts on the line; 2.0 here is only an example. Without it the API returns the score and `"is_defect": null`.
 
+### MQTT
+On a line, other systems (PLC gateway, MES, dashboard) usually listen on MQTT rather than call an HTTP API. With `IDD_MQTT_HOST` set, every `/inspect` result is also published to topic `idd/inspection` (QoS 1), with the image name and a UTC timestamp. `docker-compose.yml` starts the API next to a Mosquitto broker:
+```bash
+IDD_THRESHOLD=2.0 docker compose up
+docker compose exec broker mosquitto_sub -t idd/inspection
+# one JSON message per inspection: the /inspect result plus "image" (file name) and "time" (UTC)
+```
+If the broker is down, the API still answers and reports `"mqtt": "failed"`: inspection never waits on the message bus. Tested in CI against a real Mosquitto container (a subscriber receives the result) and with no broker (the API still answers); the compose setup itself was not run on the laptop, which has no Docker. The broker here accepts anyone without a password: fine on one machine, not on a factory network (see Limitations).
+
 ## How it works
 Both models learn only from good parts. That matches the factory: defects are rare and every new kind looks different, so there are too few examples to train a classifier on.
 
@@ -96,6 +105,7 @@ Both models learn only from good parts. That matches the factory: defects are ra
 - **No threshold from data.** AUROC and F1-max do not fix a decision threshold, and F1-max picks the best one on the test set itself, so it is optimistic. In use, `IDD_THRESHOLD` must be set from good parts on the line (for example a high percentile of their scores) and checked against known defects.
 - **Small defects.** One patch is 8x8 px of a 224 px image, so defects much smaller than that are blurred into their neighbours: pill (0.953) and screw (0.964) are the weakest categories.
 - **Latency.** ~0.4-0.5 s per image on a 2019 laptop CPU with a 16,385-entry bank, ~0.2 s with a 2% bank. Fine for a slow inspection station; a fast line needs a smaller backbone or a GPU, since the CNN alone takes ~150 ms. Measured on one machine, with other programs running (p95 varied between runs).
+- **MQTT without security.** The compose broker allows anonymous clients and no TLS, and the API opens one connection per message. A real line needs broker users and TLS (paho supports both) and, at higher rates, one long-lived connection.
 - **One model per product.** Each category has its own memory bank and ONNX file (~200 MB); the API serves one at a time.
 - **Licence.** MVTec AD is non-commercial (CC BY-NC-SA 4.0): treat models fit on it as non-commercial too.
 
