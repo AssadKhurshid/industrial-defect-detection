@@ -9,7 +9,7 @@ The first defect image of each category's test split (sorted order, not hand-pic
 ## Results
 Image-level, MVTec AD test split, per category. Each model is fit on that category's `train/good` images only. Baseline: one Kaggle CPU run, about 50 min for all 15 categories. Deep model: PatchCore-lite (pretrained Wide ResNet-50 features, 224 px, 10% coreset), one Kaggle run on a Tesla T4, about 50 min for all 15 categories (mostly building the memory bank).
 
-Public Kaggle runs: [baseline](https://www.kaggle.com/code/assadkhurshid/idd-opencv-baseline), [PatchCore](https://www.kaggle.com/code/assadkhurshid/idd-patchcore), [ONNX export](https://www.kaggle.com/code/assadkhurshid/idd-export-onnx), [heatmaps](https://www.kaggle.com/code/assadkhurshid/idd-heatmaps).
+Public Kaggle runs: [baseline](https://www.kaggle.com/code/assadkhurshid/idd-opencv-baseline), [PatchCore](https://www.kaggle.com/code/assadkhurshid/idd-patchcore), [ONNX export](https://www.kaggle.com/code/assadkhurshid/idd-export-onnx), [heatmaps](https://www.kaggle.com/code/assadkhurshid/idd-heatmaps), [coreset sizes](https://www.kaggle.com/code/assadkhurshid/idd-coreset).
 
 | Category | Test images (good / defect) | Baseline AUROC | Baseline F1-max | F1 if every image is called defect | Deep model AUROC | Deep model F1-max |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -44,9 +44,23 @@ One 224 px image through the bottle model (image in, anomaly map out), batch siz
 | ONNX Runtime 1.32 | 458 ms | 769 ms |
 | PyTorch 2.15 (eager) | 618 ms | 891 ms |
 
-ONNX Runtime is about 26% faster at the median. The median is stable (a second run gave 462 ms and 668 ms), the p95 is not (553 ms and 1000 ms in the second run): this is a laptop with other programs running, not a dedicated machine. At ~0.5 s per image this suits a slow inspection station, not a fast production line. Most of the time is probably the nearest-neighbour search, not the CNN: comparing 784 patches with 16,385 bank entries of 1,536 numbers is ~40 GFLOP, about twice the CNN's share. A smaller coreset is the first thing to try.
+ONNX Runtime is about 26% faster at the median. The median is stable (a second run gave 462 ms and 668 ms), the p95 is not (553 ms and 1000 ms in the second run): this is a laptop with other programs running, not a dedicated machine. At ~0.5 s per image this suits a slow inspection station, not a fast production line. Most of the time is the nearest-neighbour search, not the CNN: comparing 784 patches with 16,385 bank entries of 1,536 numbers is ~40 GFLOP, about twice the CNN's share. A smaller bank cuts it (next section).
 
 Reproduce: `python scripts/benchmark.py out/onnx/model.onnx` (model from `notebooks/kaggle_export`).
+
+### Smaller memory bank
+How much accuracy does a smaller bank cost? One Kaggle run on a Tesla T4 refit all 15 categories at 10% and scored them with the first 5%, 2% and 1% of that bank. The greedy coreset adds entries one at a time, so its first entries are exactly the smaller coreset. Latency: same laptop and settings as above, ONNX Runtime, for bottle's bank size at each ratio (other categories have 0.3x to 1.9x as many entries).
+
+| Coreset | Bank (bottle) | Mean AUROC | Weakest category | p50 | p95 |
+| --- | --- | --- | --- | --- | --- |
+| 10% | 16,385 | 0.988 | pill 0.953 | 422 ms | 497 ms |
+| 5% | 8,192 | 0.988 | pill 0.949 | 273 ms | 296 ms |
+| 2% | 3,277 | 0.988 | pill 0.946 | 191 ms | 213 ms |
+| 1% | 1,638 | 0.986 | screw 0.935 | 169 ms | 186 ms |
+
+A 2% bank is 2.2x faster with the same mean AUROC; only pill drops slightly (0.953 -> 0.946). At 1% screw falls from 0.964 to 0.935: its small defects need more good patches to compare against. Below 2% little speed is left to win, because the CNN alone takes about 150 ms. The 10% row reproduces the results table above exactly. (The 10% p50 here is 422 ms, against 458 ms in the first benchmark: the laptop variance noted above.)
+
+Reproduce: `notebooks/kaggle_coreset` (AUROC), `python scripts/benchmark.py --bank 3277` (latency; exports the same CNN with a random bank of that size, since the time depends only on the bank's shape).
 
 ## Run it
 ```bash
@@ -81,7 +95,7 @@ Both models learn only from good parts. That matches the factory: defects are ra
 - **Image-level metrics only.** The table says whether an image is defective, not how well the map outlines the defect (pixel-level AUROC / PRO were not measured). The heatmaps above are four examples, not a measurement.
 - **No threshold from data.** AUROC and F1-max do not fix a decision threshold, and F1-max picks the best one on the test set itself, so it is optimistic. In use, `IDD_THRESHOLD` must be set from good parts on the line (for example a high percentile of their scores) and checked against known defects.
 - **Small defects.** One patch is 8x8 px of a 224 px image, so defects much smaller than that are blurred into their neighbours: pill (0.953) and screw (0.964) are the weakest categories.
-- **Latency.** ~0.5 s per image on a 2019 laptop CPU, for one product with a 16,385-entry bank. Fine for a slow inspection station; a fast line needs a smaller bank, a smaller backbone or a GPU. Measured on one machine, with other programs running (p95 varied between runs).
+- **Latency.** ~0.4-0.5 s per image on a 2019 laptop CPU with a 16,385-entry bank, ~0.2 s with a 2% bank. Fine for a slow inspection station; a fast line needs a smaller backbone or a GPU, since the CNN alone takes ~150 ms. Measured on one machine, with other programs running (p95 varied between runs).
 - **One model per product.** Each category has its own memory bank and ONNX file (~200 MB); the API serves one at a time.
 - **Licence.** MVTec AD is non-commercial (CC BY-NC-SA 4.0): treat models fit on it as non-commercial too.
 

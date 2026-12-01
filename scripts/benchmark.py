@@ -1,6 +1,7 @@
 """CPU latency of one image through the model: ONNX Runtime vs PyTorch, p50 and p95.
 
     python scripts/benchmark.py out/onnx/model.onnx
+    python scripts/benchmark.py --bank 1638   # same CNN, random bank of 1,638 entries
 
 Times the model only (image already decoded and normalised), batch size 1, after warm-up.
 PyTorch gets a memory bank of the same shape as the one in the ONNX file, filled with random
@@ -47,11 +48,20 @@ def time_ms(run, runs: int, warmup: int) -> dict:
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("onnx_path")
+parser.add_argument("onnx_path", nargs="?")
+parser.add_argument("--bank", type=int, help="export a model with a random bank of this size and time it")
 parser.add_argument("--runs", type=int, default=200)
 parser.add_argument("--warmup", type=int, default=10)
 parser.add_argument("--out", default="out/latency.json")
 args = parser.parse_args()
+if args.bank:
+    from idd.export import export_onnx
+
+    bank_model = PatchCore()
+    bank_model.memory = torch.randn(args.bank, 1536)
+    args.onnx_path = f"out/bank_{args.bank}/model.onnx"
+    os.makedirs(os.path.dirname(args.onnx_path), exist_ok=True)
+    export_onnx(bank_model, args.onnx_path)
 
 image = np.random.default_rng(0).standard_normal((1, 3, 224, 224), dtype=np.float32)
 
