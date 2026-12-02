@@ -25,4 +25,4 @@ Milestones (tick them in the 365 Build Log):
 5. FastAPI /inspect + Dockerfile + pinned requirements + Docker build in CI
 6. README: results, latency, heatmap examples, limitations. Optional: MQTT publish
 
-Current status: milestone 6 done (heatmap figure, How it works, Limitations). Core P1 complete: PatchCore-lite mean AUROC 0.988 vs baseline 0.740; ONNX on i5-8365U p50 458 ms; FastAPI + Docker in CI. Left: optional MQTT, make Kaggle notebooks public, pin repo on profile.
+Current status: P1 complete. PatchCore-lite AUROC 0.988 vs baseline 0.740; 2% coreset p50 191 ms on i5-8365U; FastAPI + Docker + MQTT, CI green. Left: pin repo on profile.
